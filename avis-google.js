@@ -213,7 +213,9 @@
   // ---- Rendu ----
   function render(root, data, opt) {
     var t = TXT[opt.lang] || TXT.fr;
-    var reviews = data.reviews.filter(function (r) { return (r.rating || 0) >= opt.minRating; });
+    var reviews = data.reviews.filter(function (r) {
+      return (r.rating || 0) >= opt.minRating && (opt.showEmpty || String(r.text || "").trim());
+    });
     var writeUrl = data.placeId
       ? "https://search.google.com/local/writereview?placeid=" + encodeURIComponent(data.placeId)
       : safeUrl(data.url) || "#";
@@ -288,6 +290,29 @@
     update();
   }
 
+  // Style du titre : data-title-font ("site" = police du site, sinon nom d'une police Google),
+  // data-title-weight (400-900), data-title-color (#hex), data-title-size (px).
+  function titleStyle(el, d) {
+    var css = "";
+    var font = (d.titleFont || "").trim();
+    if (font === "site") {
+      css += "font-family:" + getComputedStyle(el.parentElement || document.body).fontFamily + ";";
+    } else if (/^[A-Za-z0-9 ]{2,60}$/.test(font)) {
+      var href = "https://fonts.googleapis.com/css2?family=" + font.replace(/ /g, "+") + ":wght@400;500;600;700;800;900&display=swap";
+      if (!document.querySelector('link[href="' + href + '"]')) {
+        var l = document.createElement("link");
+        l.rel = "stylesheet"; l.href = href;
+        document.head.appendChild(l);
+      }
+      css += "font-family:'" + font + "',system-ui,sans-serif;";
+    }
+    if (/^[1-9]00$/.test(d.titleWeight || "")) css += "font-weight:" + d.titleWeight + ";";
+    if (/^#[0-9a-fA-F]{3,8}$/.test(d.titleColor || "")) css += "color:" + d.titleColor + ";";
+    if (/^\d{2,3}$/.test(d.titleSize || "")) css += "font-size:" + d.titleSize + "px;";
+    if (/^(left|center|right)$/.test(d.titleAlign || "")) css += "text-align:" + d.titleAlign + ";";
+    return css ? "\n.title{" + css + "}" : "";
+  }
+
   function init(el) {
     if (el.__avisGoogle) return;
     el.__avisGoogle = true;
@@ -296,11 +321,12 @@
       lang: (d.lang || "fr").slice(0, 2),
       title: d.title || "",
       minRating: parseFloat(d.minRating || "0") || 0,
+      showEmpty: d.showEmpty === "true",
       cacheHours: parseFloat(d.cacheHours || "12")
     };
     var shadow = el.attachShadow({ mode: "open" });
     var style = document.createElement("style");
-    style.textContent = CSS;
+    style.textContent = CSS + titleStyle(el, d);
     var root = document.createElement("div");
     shadow.appendChild(style);
     shadow.appendChild(root);
